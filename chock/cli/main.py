@@ -15,7 +15,7 @@ from ..pcap import build_ipv4_packet, build_ethernet_frame, build_netcache_packe
 def cmd_check(args):
     """Parses and validates all P4 files in the repository."""
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    p4_dir = os.path.join(repo_root, "p4")
+    p4_dir = os.path.abspath(getattr(args, "sources", None) or os.path.join(repo_root, "p4"))
     
     print(f"Scanning P4 source files in {p4_dir}...")
     p4_files = []
@@ -23,7 +23,11 @@ def cmd_check(args):
         for f in sorted(files):
             if f.endswith(".p4"):
                 p4_files.append(os.path.join(root, f))
-                
+
+    if not p4_files:
+        print(f"No P4 source files found in {p4_dir}; pass --sources DIR.", file=sys.stderr)
+        raise SystemExit(2)
+
     total_headers = 0
     total_structs = 0
     total_tables = 0
@@ -126,6 +130,7 @@ def main():
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommand to execute")
     
     p_check = subparsers.add_parser("check", help="Verify syntax and types of all P4 programs")
+    p_check.add_argument("--sources", metavar="DIR", help="Directory containing P4 source files")
     p_test = subparsers.add_parser("test", help="Run full test suite")
     
     p_sim = subparsers.add_parser("sim", help="Simulate a packet through the data plane")
