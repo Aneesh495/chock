@@ -125,6 +125,16 @@ def cmd_test(args):
     if not result.wasSuccessful():
         sys.exit(1)
 
+def positive_count(value: str) -> int:
+    try:
+        count = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("count must be a positive integer") from None
+    if count <= 0:
+        raise argparse.ArgumentTypeError("count must be a positive integer")
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser(description="Chock: Programmable Data Plane Toolchain in P4_16")
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommand to execute")
@@ -138,7 +148,7 @@ def main():
     p_sim.add_argument("--packet-type", choices=["ipv4", "netcache", "market"], default="ipv4")
     
     p_bench = subparsers.add_parser("bench", help="Run throughput benchmark")
-    p_bench.add_argument("--count", type=int, default=50000, help="Number of packets to simulate")
+    p_bench.add_argument("--count", type=positive_count, default=50000, help="Number of packets to simulate")
     
     args = parser.parse_args()
     if args.subcommand == "check":
