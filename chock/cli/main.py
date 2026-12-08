@@ -116,10 +116,13 @@ def cmd_test(args):
     """Executes the full unit and integration test suite."""
     import unittest
     repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    tests_dir = os.path.join(repo_root, "tests")
+    tests_dir = os.path.abspath(args.tests_dir or os.path.join(repo_root, "tests"))
+    if not os.path.isfile(os.path.join(tests_dir, "__init__.py")):
+        print(f"No Chock test package in {tests_dir}; pass --tests-dir DIR from a Chock checkout.", file=sys.stderr)
+        raise SystemExit(2)
     print(f"Discovering and running tests in {tests_dir}...\n")
     loader = unittest.TestLoader()
-    suite = loader.discover(start_dir=tests_dir, top_level_dir=repo_root)
+    suite = loader.discover(start_dir=tests_dir, top_level_dir=os.path.dirname(tests_dir))
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     if not result.wasSuccessful():
@@ -142,6 +145,7 @@ def main():
     p_check = subparsers.add_parser("check", help="Verify syntax and types of all P4 programs")
     p_check.add_argument("--sources", metavar="DIR", help="Directory containing P4 source files")
     p_test = subparsers.add_parser("test", help="Run full test suite")
+    p_test.add_argument("--tests-dir", metavar="DIR", help="Test package directory from a Chock checkout")
     
     p_sim = subparsers.add_parser("sim", help="Simulate a packet through the data plane")
     p_sim.add_argument("--port", type=int, default=1, help="Ingress port ID")
