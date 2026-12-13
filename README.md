@@ -142,7 +142,9 @@ pip install -e .
 
 ### 2. Verify P4 Codebase
 
-Run the syntax, type, and semantic validator across all 62 P4 source files:
+Run the source scanner across all 62 P4 files. It indexes declarations and
+rejects supported structural errors, but does not replace a P4 compiler or
+prove that a pipeline is deployable:
 
 ```bash
 chock check
@@ -157,7 +159,7 @@ Verification Summary:
   Struct Types:      13
   Match Tables:      399
   Actions:           1898
-Status: 100% Validated. Zero syntax or semantic errors.
+Status: Source scan completed. Full P4 compilation was not run.
 ```
 
 ### 3. Run Test Suite
