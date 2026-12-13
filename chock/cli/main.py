@@ -8,7 +8,7 @@ import time
 import argparse
 from typing import List
 
-from ..parser import parse_p4_file, P4Validator
+from ..parser import parse_p4_file
 from ..pipeline import ChockSwitchPipeline
 from ..pcap import build_ipv4_packet, build_ethernet_frame, build_netcache_packet, build_market_feed_packet
 
@@ -37,7 +37,11 @@ def cmd_check(args):
     
     for f in p4_files:
         rel = os.path.relpath(f, repo_root)
-        prog = parse_p4_file(f)
+        try:
+            prog = parse_p4_file(f)
+        except (OSError, UnicodeError, SyntaxError) as error:
+            print(f"Unable to parse {rel}: {error}", file=sys.stderr)
+            raise SystemExit(1) from None
         with open(f, "r", encoding="utf-8") as fh:
             lines = len(fh.readlines())
             total_lines += lines
@@ -59,7 +63,7 @@ def cmd_check(args):
     print(f"  Match Tables:      {total_tables}")
     print(f"  Actions:           {total_actions}")
     print(f"  Verification Time: {elapsed:.3f} seconds")
-    print("Status: 100% Validated. Zero syntax or semantic errors.")
+    print("Status: Source scan completed. Full P4 compilation was not run.")
 
 def cmd_sim(args):
     """Simulates packet execution through the data plane pipeline."""
@@ -145,7 +149,7 @@ def main():
     parser = argparse.ArgumentParser(description="Chock: Programmable Data Plane Toolchain in P4_16")
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommand to execute")
     
-    p_check = subparsers.add_parser("check", help="Verify syntax and types of all P4 programs")
+    p_check = subparsers.add_parser("check", help="Scan P4 sources and index declarations")
     p_check.add_argument("--sources", metavar="DIR", help="Directory containing P4 source files")
     p_test = subparsers.add_parser("test", help="Run full test suite")
     p_test.add_argument("--tests-dir", metavar="DIR", help="Test package directory from a Chock checkout")
