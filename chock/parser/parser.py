@@ -104,7 +104,10 @@ class P4Parser:
             f_name = self.advance().value
             self.match(TokenType.SEMICOLON)
             hdr.fields.append(FieldNode(name=f_name, type_node=type_node))
-        self.match(TokenType.RBRACE)
+        if not self.match(TokenType.RBRACE):
+            end = self.peek()
+            raise SyntaxError(f"{self.filename}:{end.line}:{end.column}: "
+                              f"header {name!r} is missing closing brace")
         return hdr
 
     def parse_struct(self) -> Optional[StructNode]:
@@ -118,7 +121,10 @@ class P4Parser:
             f_name = self.advance().value
             self.match(TokenType.SEMICOLON)
             st.fields.append(FieldNode(name=f_name, type_node=type_node))
-        self.match(TokenType.RBRACE)
+        if not self.match(TokenType.RBRACE):
+            end = self.peek()
+            raise SyntaxError(f"{self.filename}:{end.line}:{end.column}: "
+                              f"struct {name!r} is missing closing brace")
         return st
 
     def parse_typedef(self) -> Optional[TypedefNode]:
