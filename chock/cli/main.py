@@ -123,6 +123,9 @@ def cmd_test(args):
     print(f"Discovering and running tests in {tests_dir}...\n")
     loader = unittest.TestLoader()
     suite = loader.discover(start_dir=tests_dir, top_level_dir=os.path.dirname(tests_dir))
+    if suite.countTestCases() == 0:
+        print(f"No tests discovered in {tests_dir}.", file=sys.stderr)
+        raise SystemExit(2)
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     if not result.wasSuccessful():
