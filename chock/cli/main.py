@@ -19,10 +19,17 @@ def cmd_check(args):
     
     print(f"Scanning P4 source files in {p4_dir}...")
     p4_files = []
-    for root, dirs, files in os.walk(p4_dir):
-        for f in sorted(files):
-            if f.endswith(".p4"):
-                p4_files.append(os.path.join(root, f))
+    def scan_error(error):
+        raise error
+
+    try:
+        for root, dirs, files in os.walk(p4_dir, onerror=scan_error):
+            for f in sorted(files):
+                if f.endswith(".p4"):
+                    p4_files.append(os.path.join(root, f))
+    except OSError as error:
+        print(f"Unable to scan P4 sources: {error}", file=sys.stderr)
+        raise SystemExit(1) from None
 
     if not p4_files:
         print(f"No P4 source files found in {p4_dir}; pass --sources DIR.", file=sys.stderr)
