@@ -49,3 +49,32 @@ class CliTestResult(unittest.TestCase):
                     self.assertIn("missing closing brace", failure.stderr)
                     self.assertNotIn("Traceback", failure.stderr)
                     self.assertNotIn("Verification Summary", failure.stdout)
+
+    @unittest.skipUnless(os.name == "posix", "requires POSIX directory permissions")
+    def test_check_rejects_a_partially_unreadable_source_tree(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work, "sources")
+            hidden = folder / "unreadable"
+            hidden.mkdir(parents=True)
+            declaration = "header example_t { bit<8> field; }\n"
+            (folder / "record.p4").write_text(declaration, encoding="utf-8")
+            (hidden / "second.p4").write_text(declaration, encoding="utf-8")
+            command = [sys.executable, "-m", "chock.cli.main", "check", "--sources", str(folder)]
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+
+            def scan():
+                return subprocess.run(command, cwd=work, env=env, capture_output=True,
+                                      text=True, timeout=10)
+
+            self.assertEqual(scan().returncode, 0)
+            hidden.chmod(0)
+            try:
+                if os.access(hidden, os.R_OK):
+                    self.skipTest("runtime can read directories regardless of mode")
+                result = scan()
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                self.assertIn("Unable to scan P4 sources", result.stderr)
+                self.assertIn("unreadable", result.stderr)
+                self.assertNotIn("Verification Summary", result.stdout)
+            finally:
+                hidden.chmod(0o700)
