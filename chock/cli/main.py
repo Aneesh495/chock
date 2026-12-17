@@ -8,7 +8,7 @@ import time
 import argparse
 from typing import List
 
-from ..parser import parse_p4_file
+from ..parser.parser import parse_p4_source
 from ..pipeline import ChockSwitchPipeline
 from ..pcap import build_ipv4_packet, build_ethernet_frame, build_netcache_packet, build_market_feed_packet
 
@@ -45,13 +45,14 @@ def cmd_check(args):
     for f in p4_files:
         rel = os.path.relpath(f, repo_root)
         try:
-            prog = parse_p4_file(f)
+            with open(f, "r", encoding="utf-8") as fh:
+                source = fh.read()
+            prog = parse_p4_source(source, f)
         except (OSError, UnicodeError, SyntaxError) as error:
             print(f"Unable to parse {rel}: {error}", file=sys.stderr)
             raise SystemExit(1) from None
-        with open(f, "r", encoding="utf-8") as fh:
-            lines = len(fh.readlines())
-            total_lines += lines
+        lines = source.count("\n") + int(bool(source) and not source.endswith("\n"))
+        total_lines += lines
             
         total_headers += len(prog.headers)
         total_structs += len(prog.structs)

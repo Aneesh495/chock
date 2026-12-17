@@ -1,10 +1,13 @@
 """Regression checks for the public 'test' command, not test discovery alone."""
 import os
+import contextlib
+import io
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -78,3 +81,29 @@ class CliTestResult(unittest.TestCase):
                 self.assertNotIn("Verification Summary", result.stdout)
             finally:
                 hidden.chmod(0o700)
+
+    def test_check_reports_the_line_count_from_the_parsed_snapshot(self):
+        from chock.cli.main import cmd_check
+        from types import SimpleNamespace
+
+        with tempfile.TemporaryDirectory() as work:
+            source = Path(work) / "record.p4"
+            source.write_text("header example_t { bit<8> field; }", encoding="utf-8")
+            real_open = open
+            attempts = []
+
+            def observe_open(path, *args, **kwargs):
+                if path == str(source):
+                    attempts.append(path)
+                    if len(attempts) > 1:
+                        raise FileNotFoundError(path)
+                return real_open(path, *args, **kwargs)
+
+            stdout = io.StringIO()
+            with patch("builtins.open", side_effect=observe_open), contextlib.redirect_stdout(stdout):
+                try:
+                    cmd_check(SimpleNamespace(sources=work))
+                except FileNotFoundError:
+                    self.fail("check reopened the source after parsing it")
+            self.assertEqual(attempts, [str(source)])
+            self.assertIn("Total Lines:       1", stdout.getvalue())
