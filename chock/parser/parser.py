@@ -232,6 +232,10 @@ def parse_p4_file(filepath: str) -> ProgramNode:
     """Reads and parses a P4 source file into an AST."""
     with open(filepath, "r", encoding="utf-8") as f:
         source = f.read()
+    return parse_p4_source(source, filepath)
+
+def parse_p4_source(source: str, filepath: str) -> ProgramNode:
+    """Parse an already-read snapshot, retaining the filename for includes and diagnostics."""
     lexer = P4Lexer(source, filename=filepath)
     tokens = lexer.tokenize()
     parser = P4Parser(tokens, filename=filepath, base_dir=os.path.dirname(filepath))
