@@ -153,6 +153,17 @@ def positive_count(value: str) -> int:
     return count
 
 
+
+def ingress_port(value: str) -> int:
+    try:
+        port = int(value)
+    except ValueError:
+        port = -1
+    if port < 0:
+        raise argparse.ArgumentTypeError("ingress port must be a non-negative integer")
+    return port
+
+
 def main():
     parser = argparse.ArgumentParser(description="Chock: Programmable Data Plane Toolchain in P4_16")
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommand to execute")
@@ -163,7 +174,7 @@ def main():
     p_test.add_argument("--tests-dir", metavar="DIR", help="Test package directory from a Chock checkout")
     
     p_sim = subparsers.add_parser("sim", help="Simulate a packet through the data plane")
-    p_sim.add_argument("--port", type=int, default=1, help="Ingress port ID")
+    p_sim.add_argument("--port", type=ingress_port, default=1, help="Ingress port ID")
     p_sim.add_argument("--packet-type", choices=["ipv4", "netcache", "market"], default="ipv4")
     
     p_bench = subparsers.add_parser("bench", help="Run throughput benchmark")
