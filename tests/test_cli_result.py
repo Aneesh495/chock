@@ -33,6 +33,18 @@ class CliTestResult(unittest.TestCase):
             self.assertEqual(present.returncode, 0, present.stdout + present.stderr)
             self.assertIn("Ran 1 test", present.stderr)
 
+    def test_simulation_rejects_negative_ingress_ports(self):
+        command = [sys.executable, "-m", "chock.cli.main", "sim"]
+        for port in ("0", "4"):
+            with self.subTest(port=port):
+                result = subprocess.run(command + ["--port", port], capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn(f"Ingress Port {port}", result.stdout)
+        result = subprocess.run(command + ["--port", "-1"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+        self.assertIn("ingress port must be a non-negative integer", result.stderr)
+        self.assertNotIn("Simulation Result", result.stdout)
+
     def test_check_rejects_truncated_declarations(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work, "sources")
