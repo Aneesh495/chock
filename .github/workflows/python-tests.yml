@@ -17,6 +17,20 @@ jobs:
           python-version: "3.12"
       - run: |
           python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/wheels" .
+          python - "$RUNNER_TEMP"/wheels/*.whl <<'PYTHON'
+          import email
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          with zipfile.ZipFile(sys.argv[1]) as wheel:
+              metadata_path = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+              metadata = email.message_from_bytes(wheel.read(metadata_path))
+              assert metadata["License-Expression"] == "Apache-2.0", "Wheel lost its SPDX license expression"
+              assert metadata.get_all("License-File") == ["LICENSE"], "Wheel metadata must name the license"
+              license_path = metadata_path.rsplit("/", 1)[0] + "/licenses/LICENSE"
+              assert wheel.read(license_path) == Path("LICENSE").read_bytes(), "Wheel license differs from source"
+          PYTHON
           python -m pip install --no-deps "$RUNNER_TEMP"/wheels/*.whl
           cd "$RUNNER_TEMP"
           chock test --tests-dir "$GITHUB_WORKSPACE/tests"
