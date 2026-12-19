@@ -51,24 +51,30 @@ class PcapReader:
     def __init__(self, filename: str):
         self.filename = filename
         self.file = open(filename, "rb")
-        self._read_global_header()
+        try:
+            self._read_global_header()
+        except Exception:
+            self.file.close()
+            raise
         
     def _read_global_header(self):
         gh = self.file.read(24)
         if len(gh) < 24:
             raise ValueError("Invalid PCAP file: Global header truncated")
-        magic, major, minor, thiszone, sigfigs, snaplen, network = struct.unpack("!IHHiIII", gh)
-        if magic != PCAP_MAGIC_MICROSECONDS:
-            # Check little-endian variant
-            pass
-            
+        if gh[:4] == struct.pack(">I", PCAP_MAGIC_MICROSECONDS):
+            self.byte_order = ">"
+        elif gh[:4] == struct.pack("<I", PCAP_MAGIC_MICROSECONDS):
+            self.byte_order = "<"
+        else:
+            raise ValueError("Unsupported PCAP magic: expected a microsecond capture")
+
     def read_packets(self) -> List[Tuple[float, bytes]]:
         packets = []
         while True:
             rec_hdr = self.file.read(16)
             if len(rec_hdr) < 16:
                 break
-            sec, usec, incl_len, orig_len = struct.unpack("!IIII", rec_hdr)
+            sec, usec, incl_len, orig_len = struct.unpack(self.byte_order + "IIII", rec_hdr)
             pkt_data = self.file.read(incl_len)
             ts = sec + (usec / 1000000.0)
             packets.append((ts, pkt_data))

@@ -5,9 +5,33 @@ Unit tests for PCAP file reader and writer.
 import unittest
 import os
 import tempfile
+import struct
+from pathlib import Path
 from chock.pcap import PcapReader, PcapWriter, build_ethernet_frame, build_ipv4_packet
 
 class TestPcapIO(unittest.TestCase):
+    def test_reads_standard_little_endian_microsecond_capture(self):
+        payloads = (b"first", b"second")
+        with tempfile.TemporaryDirectory() as directory:
+            capture = Path(directory, "little-endian.pcap")
+            data = struct.pack("<IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
+            for second, payload in enumerate(payloads, 7):
+                data += struct.pack("<IIII", second, 250000, len(payload), len(payload))
+                data += payload
+            capture.write_bytes(data)
+            reader = PcapReader(str(capture))
+            try:
+                self.assertEqual(reader.read_packets(), [(7.25, b"first"), (8.25, b"second")])
+            finally:
+                reader.close()
+
+    def test_rejects_unsupported_nanosecond_capture_instead_of_misreading_it(self):
+        with tempfile.TemporaryDirectory() as directory:
+            capture = Path(directory, "nanoseconds.pcap")
+            capture.write_bytes(struct.pack("<IHHiIII", 0xa1b23c4d, 2, 4, 0, 0, 65535, 1))
+            with self.assertRaisesRegex(ValueError, "expected a microsecond capture"):
+                PcapReader(str(capture))
+
     def test_pcap_round_trip(self):
         ip = build_ipv4_packet(0x0A000001, 0x0A000002, 6, b"PCAP_TEST_DATA")
         frame = build_ethernet_frame(b"\x00\x11\x22\x33\x44\x55", b"\xaa\xbb\xcc\xdd\xee\xff", 0x0800, ip)
