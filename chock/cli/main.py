@@ -116,6 +116,10 @@ def cmd_bench(args):
         sw.process_packet(pkt, ingress_port=1)
     duration = time.perf_counter() - start
     
+    if duration <= 0:
+        print("Benchmark interval was too short to measure; increase --count.", file=sys.stderr)
+        raise SystemExit(1)
+
     rate = count / duration
     avg_ns = (duration / count) * 1e9
     print("\nBenchmark Results:")

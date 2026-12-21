@@ -13,6 +13,28 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class CliTestResult(unittest.TestCase):
+
+    def test_benchmark_rejects_an_unmeasurably_short_interval(self):
+        from chock.cli.main import cmd_bench
+        from types import SimpleNamespace
+
+        stderr = io.StringIO()
+        with patch("chock.cli.main.time.perf_counter", side_effect=[1.0, 1.0]), (
+            contextlib.redirect_stderr(stderr)
+        ):
+            with self.assertRaises(SystemExit) as error:
+                cmd_bench(SimpleNamespace(count=1))
+        self.assertEqual(error.exception.code, 1)
+        self.assertIn("increase --count", stderr.getvalue())
+
+        stdout = io.StringIO()
+        with patch("chock.cli.main.time.perf_counter", side_effect=[1.0, 1.5]), (
+            contextlib.redirect_stdout(stdout)
+        ):
+            cmd_bench(SimpleNamespace(count=1))
+        self.assertIn("2 packets/sec", stdout.getvalue())
+
+
     def test_empty_package_does_not_report_a_passing_suite(self):
         with tempfile.TemporaryDirectory() as work:
             suite = Path(work) / "fixture"
