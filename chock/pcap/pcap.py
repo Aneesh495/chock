@@ -72,10 +72,14 @@ class PcapReader:
         packets = []
         while True:
             rec_hdr = self.file.read(16)
-            if len(rec_hdr) < 16:
+            if not rec_hdr:
                 break
+            if len(rec_hdr) < 16:
+                raise ValueError("Invalid PCAP file: record header truncated")
             sec, usec, incl_len, orig_len = struct.unpack(self.byte_order + "IIII", rec_hdr)
             pkt_data = self.file.read(incl_len)
+            if len(pkt_data) != incl_len:
+                raise ValueError("Invalid PCAP file: packet data truncated")
             ts = sec + (usec / 1000000.0)
             packets.append((ts, pkt_data))
         return packets

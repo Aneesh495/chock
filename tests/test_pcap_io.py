@@ -32,6 +32,23 @@ class TestPcapIO(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "expected a microsecond capture"):
                 PcapReader(str(capture))
 
+    def test_rejects_truncated_packet_records(self):
+        global_header = struct.pack(">IHHiIII", 0xa1b2c3d4, 2, 4, 0, 0, 65535, 1)
+        good = struct.pack(">IIII", 1, 0, 3, 3) + b"abc"
+        cases = ((b"\x00" * 15, "record header truncated"),
+                 (struct.pack(">IIII", 2, 0, 8, 8) + b"short", "packet data truncated"))
+        with tempfile.TemporaryDirectory() as directory:
+            capture = Path(directory, "truncated.pcap")
+            for suffix, diagnostic in cases:
+                with self.subTest(diagnostic=diagnostic):
+                    capture.write_bytes(global_header + good + suffix)
+                    reader = PcapReader(str(capture))
+                    try:
+                        with self.assertRaisesRegex(ValueError, diagnostic):
+                            reader.read_packets()
+                    finally:
+                        reader.close()
+
     def test_pcap_round_trip(self):
         ip = build_ipv4_packet(0x0A000001, 0x0A000002, 6, b"PCAP_TEST_DATA")
         frame = build_ethernet_frame(b"\x00\x11\x22\x33\x44\x55", b"\xaa\xbb\xcc\xdd\xee\xff", 0x0800, ip)
